@@ -1,0 +1,13 @@
+{
+  "modules": {
+    "clien-check": {
+      "api": 1,
+      "file": "clien-check.js",
+      "sha256": "fb5637a65dd942dfa6326fc01801d1712a207f60e30193ee5f0cf28a47fc86b3",
+      "size": 16255,
+      "version": "261217.1"
+    }
+  },
+  "schema": 1,
+  "updated": "2026-12-17T12:59:46Z"
+}
