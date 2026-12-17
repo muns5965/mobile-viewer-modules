@@ -1,4 +1,4 @@
-// @module clien-check @version 261217.1 @api 1
+// @module clien-check @version 261218.1 @api 1
 // 클리앙 API 점검 모듈. 앱이 넘겨주는 ctx로만 앱과 통신한다 (비밀번호·쿠키·토큰을 다루지 않음).
 (function() {
 // 항목: [이름, 출처키, 찾을 문자열 목록(공백 무시)]
@@ -124,7 +124,16 @@ function clienApiCheck(ctx) {
       var rawMemo = a[3], rawScrapList = a[6];
       var srcs = { page: norm(page), view: norm(a[0]), storage: norm(a[1]), ui: norm(a[2]), memo: norm(a[3]), memojs: norm(a[11]), scrap: norm(scrapPopup), scrapjs: norm(a[4]), auth: norm(a[5]), slist: norm(a[6]), popup: norm(a[7]), topic: norm(a[9]), cimg: norm(a[12]) };
       var fail = 0, lines = [];
+      // 규칙·공지 같은 특수 게시판 글(2026-12-18 확인: /service/board/rule/…)은 view-m.js 묶음·댓글 이미지·메모 색상 UI가 없는 다른 구조다.
+      // 이 글에서 점검하면 거짓 ❌/❓가 나므로, 두 신호(묶음·comment-img.js 없음 + 메모 색상 없음)가 모두 없으면 해당 항목만 건너뛴다.
+      var special = !urls.cimg && !/mColor0[1-5]/.test(page);
+      var partial = false;
       CLIEN_API_CHECKS.forEach(function(c) {
+        if (special && (c[1] === 'cimg' || c[0] === '메모 색상 값 1~5')) {
+          partial = true;
+          lines.push('— ' + c[0] + ': 이 글(' + (d.boardCd || '?') + ')은 댓글·메모 UI가 없는 게시판이라 해당 없음 (모두의공원 글에서 확인)');
+          return;
+        }
         var hay = srcs[c[1]];
         if (!hay) { fail++; lines.push('❓ ' + c[0] + ' — ' + c[1] + ' 소스를 받지 못함'); return; }
         var miss = c[2].filter(function(n) { return hay.indexOf(norm(n)) < 0; });
@@ -169,14 +178,14 @@ function clienApiCheck(ctx) {
       var failNames = lines.filter(function(l) { var c = l.charAt(0); return c === '❌' || c === '❓'; }).map(function(l) { return l.slice(2).split(' — ')[0]; });
       ctx.setLast({ ver: ver, fails: failNames, total: total });
       if (ver) safeLocalSet('clien_js_ver_chk', JSON.stringify({ ver: ver, build: APP_BUILD, fails: failNames }));
-      if (!fail) hideClienChangeBanner();
+      if (!fail && !partial) hideClienChangeBanner();   // 일부를 건너뛴 점검은 '전체 통과'로 치지 않음
       console.log('[clienApiCheck] 클리앙 스크립트 ' + (ver || '?') + ' / 통과 ' + (total - fail) + '/' + total + '\n' + lines.join('\n'));
-      if (!fail && ver) { safeLocalSet('clien_js_ver_ok', ver); safeLocalSet('clien_js_ver_ok_build', APP_BUILD); console.log('기준 버전을 ' + ver + '(으)로 갱신'); }
-      return fail ? '실패 ' + fail + '건' : '전체 통과';
+      if (!fail && ver && !partial) { safeLocalSet('clien_js_ver_ok', ver); safeLocalSet('clien_js_ver_ok_build', APP_BUILD); console.log('기준 버전을 ' + ver + '(으)로 갱신'); }
+      return fail ? '실패 ' + fail + '건' : (partial ? '통과 (일부 해당 없음 — 일반 글에서 다시 확인)' : '전체 통과');
       });
       });
     });
   }).then(function(v) { ctx.setChecking(false); return v; }, function(e) { ctx.setChecking(false); throw e; });
 }
-window.ClienModules.register('clien-check', { api: 1, version: '261217.1', run: clienApiCheck });
+window.ClienModules.register('clien-check', { api: 1, version: '261218.1', run: clienApiCheck });
 })();
