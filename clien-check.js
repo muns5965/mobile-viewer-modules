@@ -1,4 +1,4 @@
-// @module clien-check @version 261218.1 @api 1
+// @module clien-check @version 261218.2 @api 1
 // 클리앙 API 점검 모듈. 앱이 넘겨주는 ctx로만 앱과 통신한다 (비밀번호·쿠키·토큰을 다루지 않음).
 (function() {
 // 항목: [이름, 출처키, 찾을 문자열 목록(공백 무시)]
@@ -30,7 +30,7 @@ var CLIEN_API_CHECKS = [
   ['로그인 판정용 로그아웃 링크', 'page', ['/service/logout']],
   ['로그인: 기기쿠키 CL_DEVICE_{id} → deviceId', 'auth', ['clienCookie.get("CL_DEVICE_"+userId)', '$("#deviceId").val(userId.deviceId)']],
   ['로그인: 폼 POST /service/login (+Google OTP)', 'auth', ['BASE_URL+"/login"', 'API_HOST+"/auth/google/otp"']],
-  ['로그인 허용 기기 등록', 'page', ["url:API_HOST+'/mypage/device/add'", "clienCookie.get('CL_DEVICE_'+sessionUserId)"]],
+  ['로그인 허용 기기 등록', 'device', ['url:API_HOST+"/mypage/device/add"', 'clienCookie.get("CL_DEVICE_"+sessionUserId)']],
   ['메모 팝업 입력 요소 (앱이 읽는 이름)', 'memo', ['name="memo"', 'name="chk_color"', 'name="blockMessageYn"', 'name="blockArticleYn"']],
   ['스크랩 취소: POST /board/{cd}/{sn}/unscrap (261120v1 이후 코드 모양 변경 — 경로 문자열만 확인)', 'scrapjs', ["/unscrap"]],
   ['신고 창 주소 /popup/singo?boardCd&boardSn(&commentSn)', 'popup', ['this.singoPopup=function(boardCd,boardSn,commentSn)', 'boardCd="?boardCd\\x3d"+boardCd+"\\x26boardSn\\x3d"+boardSn', '"\\x26commentSn\\x3d"+commentSn', 'BASE_URL+"/popup/singo"+boardCd']],
@@ -91,7 +91,9 @@ function clienApiCheck(ctx) {
       storage: src(/src="(\/service\/js\/common\/clien\.storage\.js[^"]*)"/) || bCommon,
       ui: src(/src="(\/service\/js\/app_m\/clien\.ui\.js[^"]*)"/) || bCommon,
       auth: src(/src="(\/service\/js\/common\/clien\.auth\.js[^"]*)"/) || bCommon,
-      popup: src(/src="(\/service\/js\/common\/clien\.popup\.js[^"]*)"/) || bCommon
+      popup: src(/src="(\/service\/js\/common\/clien\.popup\.js[^"]*)"/) || bCommon,
+      // 261218v1부터 기기 등록(/mypage/device/add) 코드가 글 페이지 안이 아니라 page/common/modal-device.js로 옮겨짐 (2026-12-18 확인, 로그인 상태에서만 실림)
+      device: src(/src="(\/service\/js\/page\/common\/modal-device\.js[^"]*)"/)
     };
     // 댓글 이미지 업로드·삭제 코드: 261201v2부터 page/upload/comment-img.js(로그인 페이지) 또는 bundle/view-m.js(묶음)에 있음
     urls.cimg = src(/src="(\/service\/js\/page\/upload\/comment-img\.js[^"]*)"/) || bView;
@@ -119,10 +121,11 @@ function clienApiCheck(ctx) {
       get('/service/js/common/clien.topic-filter.js' + (ver ? '?' + ver : '')),
       get('/service/board/park'),
       memoPopupJs,
-      urls.cimg ? get(urls.cimg) : ''
+      urls.cimg ? get(urls.cimg) : '',
+      urls.device ? get(urls.device) : ''
     ]).then(function(a) {
       var rawMemo = a[3], rawScrapList = a[6];
-      var srcs = { page: norm(page), view: norm(a[0]), storage: norm(a[1]), ui: norm(a[2]), memo: norm(a[3]), memojs: norm(a[11]), scrap: norm(scrapPopup), scrapjs: norm(a[4]), auth: norm(a[5]), slist: norm(a[6]), popup: norm(a[7]), topic: norm(a[9]), cimg: norm(a[12]) };
+      var srcs = { page: norm(page), view: norm(a[0]), storage: norm(a[1]), ui: norm(a[2]), memo: norm(a[3]), memojs: norm(a[11]), scrap: norm(scrapPopup), scrapjs: norm(a[4]), auth: norm(a[5]), slist: norm(a[6]), popup: norm(a[7]), topic: norm(a[9]), cimg: norm(a[12]), device: norm(a[13]) || norm(page) };
       var fail = 0, lines = [];
       // 규칙·공지 같은 특수 게시판 글(2026-12-18 확인: /service/board/rule/…)은 view-m.js 묶음·댓글 이미지·메모 색상 UI가 없는 다른 구조다.
       // 이 글에서 점검하면 거짓 ❌/❓가 나므로, 두 신호(묶음·comment-img.js 없음 + 메모 색상 없음)가 모두 없으면 해당 항목만 건너뛴다.
@@ -187,5 +190,5 @@ function clienApiCheck(ctx) {
     });
   }).then(function(v) { ctx.setChecking(false); return v; }, function(e) { ctx.setChecking(false); throw e; });
 }
-window.ClienModules.register('clien-check', { api: 1, version: '261218.1', run: clienApiCheck });
+window.ClienModules.register('clien-check', { api: 1, version: '261218.2', run: clienApiCheck });
 })();
