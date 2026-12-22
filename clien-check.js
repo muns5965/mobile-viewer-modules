@@ -1,4 +1,4 @@
-// @module clien-check @version 261218.2 @api 1
+// @module clien-check @version 261222.1 @api 1
 // 클리앙 API 점검 모듈. 앱이 넘겨주는 ctx로만 앱과 통신한다 (비밀번호·쿠키·토큰을 다루지 않음).
 (function() {
 // 항목: [이름, 출처키, 찾을 문자열 목록(공백 무시)]
@@ -25,7 +25,7 @@ var CLIEN_API_CHECKS = [
   ['이미지 업로드 F03', 'cimg', ['url:API_HOST+"/file/uploads"', 'params:{fileType:"F03"}']],
   ['이미지 업로드 응답 배열 전체 사용', 'cimg', ['app.env.images.push(response[0])', 'app.env.images.push(response[index])']],
   ['이미지 삭제 필드', 'cimg', ['API_HOST+"/file/delete"', 'fileType:"F03"', 'thumbSn:thumbSn', 'oriSn:oriSn', 'k:fileKey']],
-  ['CSRF 헤더', 'page', ['"X-CSRF-TOKEN"']],
+  ['CSRF 헤더', 'csrfjs', ['setRequestHeader("X-CSRF-TOKEN",']],
   ['로그인 표시 IS_LOGIN / sessionUserId', 'page', ['IS_LOGIN=true;', 'sessionUserId="']],
   ['로그인 판정용 로그아웃 링크', 'page', ['/service/logout']],
   ['로그인: 기기쿠키 CL_DEVICE_{id} → deviceId', 'auth', ['clienCookie.get("CL_DEVICE_"+userId)', '$("#deviceId").val(userId.deviceId)']],
@@ -44,7 +44,9 @@ function checkOriImage(page, fetchClien) {
   var names = ['원본 이미지: 본문 740 로드', '원본 이미지: imgView 토큰 주소', '원본 이미지: 토큰 주소 로드 = data-img-width'];
   var m = String(page || '').match(/<img[^>]*src="(https:\/\/edgio\.clien\.net\/[^"?]+)\?scale=[^"]*"[^>]*>/);
   if (!m) return Promise.resolve(names.map(function(n) { return { name: n, skip: true, why: '이미지 없는 글이라 확인 생략' }; }));
-  var base = m[1], ow = +((m[0].match(/data-img-width="(\d+)"/) || [])[1] || 0);
+  var base = m[1], ow = +((m[0].match(/data-img-width="(\d+)"/) || [])[1] || 0), oh = +((m[0].match(/data-img-height="(\d+)"/) || [])[1] || 0);
+  // data-img-width는 회전 전 폭. 세로 사진(EXIF 회전)은 브라우저 폭이 data-img-height와 같다 (2026-12-22 확인)
+  var sameW = function(w, max) { return !ow || w === Math.min(max, ow) || (!!oh && w === Math.min(max, oh)); };
   var load = function(u) {
     return new Promise(function(res) {
       var im = new Image(), t = setTimeout(function() { res(0); }, 8000);
@@ -59,12 +61,12 @@ function checkOriImage(page, fetchClien) {
   ]).then(function(a) {
     var w740 = a[0], tok = (String(a[1] || '').match(/id="imgUrl" src="([^"]+__token__=[^"]+)"/) || [])[1];
     var out = [
-      { name: names[0], ok: w740 > 0 && (!ow || w740 === Math.min(740, ow)), why: '폭 ' + w740 + ' (원본 ' + (ow || '?') + ', -1 실패·0 시간 초과)' },
+      { name: names[0], ok: w740 > 0 && sameW(w740, 740), why: '폭 ' + w740 + ' (원본 ' + (ow || '?') + ', -1 실패·0 시간 초과)' },
       { name: names[1], ok: !!tok, why: '응답 ' + String(a[1] || '').length + '자에 id="imgUrl"·__token__ 없음' }
     ];
     if (!tok) { out.push({ name: names[2], ok: false, why: '토큰 주소가 없어 확인 못 함' }); return out; }
     return load(tok.replace(/&amp;/g, '&')).then(function(w) {
-      out.push({ name: names[2], ok: w > 0 && (!ow || w === ow), why: '폭 ' + w + ' / data-img-width ' + (ow || '?') });
+      out.push({ name: names[2], ok: w > 0 && sameW(w, Infinity), why: '폭 ' + w + ' / data-img ' + (ow || '?') + 'x' + (oh || '?') });
       return out;
     });
   });
@@ -122,10 +124,12 @@ function clienApiCheck(ctx) {
       get('/service/board/park'),
       memoPopupJs,
       urls.cimg ? get(urls.cimg) : '',
-      urls.device ? get(urls.device) : ''
+      urls.device ? get(urls.device) : '',
+      bCommon ? get(bCommon) : ''
     ]).then(function(a) {
       var rawMemo = a[3], rawScrapList = a[6];
-      var srcs = { page: norm(page), view: norm(a[0]), storage: norm(a[1]), ui: norm(a[2]), memo: norm(a[3]), memojs: norm(a[11]), scrap: norm(scrapPopup), scrapjs: norm(a[4]), auth: norm(a[5]), slist: norm(a[6]), popup: norm(a[7]), topic: norm(a[9]), cimg: norm(a[12]), device: norm(a[13]) || norm(page) };
+      var srcs = { page: norm(page), view: norm(a[0]), storage: norm(a[1]), ui: norm(a[2]), memo: norm(a[3]), memojs: norm(a[11]), scrap: norm(scrapPopup), scrapjs: norm(a[4]), auth: norm(a[5]), slist: norm(a[6]), popup: norm(a[7]), topic: norm(a[9]), cimg: norm(a[12]), device: norm(a[13]) || norm(page),
+        csrfjs: norm(a[14]) + norm(page) };   // 헤더 붙이는 코드: 261222v2부터 common-m.js의 Layout, 그 전에는 글 페이지 인라인
       var fail = 0, lines = [];
       // 규칙·공지 같은 특수 게시판 글(2026-12-18 확인: /service/board/rule/…)은 view-m.js 묶음·댓글 이미지·메모 색상 UI가 없는 다른 구조다.
       // 이 글에서 점검하면 거짓 ❌/❓가 나므로, 두 신호(묶음·comment-img.js 없음 + 메모 색상 없음)가 모두 없으면 해당 항목만 건너뛴다.
@@ -143,8 +147,8 @@ function clienApiCheck(ctx) {
         if (miss.length) { fail++; lines.push('❌ ' + c[0] + ' — 없음: ' + miss.join(' | ')); }
         else lines.push('✅ ' + c[0]);
       });
-      // CSRF: 클리앙이 실제로 쓰는 토큰($.ajaxSetup X-CSRF-TOKEN)과 앱이 뽑는 토큰이 같은지
-      var clienTok = (page.match(/"X-CSRF-TOKEN"\s*,\s*"([^"]+)"/) || [])[1] || '';
+      // CSRF: 클리앙이 실제로 쓰는 토큰과 앱이 뽑는 토큰이 같은지. 261222v2부터 new Layout({csrfToken:'…'}), 그 전에는 인라인 setRequestHeader
+      var clienTok = (page.match(/new\s+Layout\(\s*\{[^}]*?csrfToken\s*:\s*['"]([^'"]+)['"]/) || page.match(/"X-CSRF-TOKEN"\s*,\s*"([^"]+)"/) || [])[1] || '';
       var appTokDetail = ''; try { appTokDetail = parseDetail(page).csrf || ''; } catch (e) {}
       var appTokForm = (page.match(/name="_csrf"\s+value="([^"]+)"/) || [])[1] || '';
       var dyn = function(ok, name, why) { if (!ok) fail++; lines.push((ok ? '✅ ' : '❌ ') + name + (ok ? '' : ' — ' + why)); };
@@ -190,5 +194,5 @@ function clienApiCheck(ctx) {
     });
   }).then(function(v) { ctx.setChecking(false); return v; }, function(e) { ctx.setChecking(false); throw e; });
 }
-window.ClienModules.register('clien-check', { api: 1, version: '261218.2', run: clienApiCheck });
+window.ClienModules.register('clien-check', { api: 1, version: '261222.1', run: clienApiCheck });
 })();
