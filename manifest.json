@@ -3,11 +3,11 @@
     "clien-check": {
       "api": 1,
       "file": "clien-check.js",
-      "sha256": "67e4027a5e41a8504add99a6c4c2425532094af3ac7cfc0675a39edee0e44527",
-      "size": 18188,
-      "version": "261222.1"
+      "sha256": "57c23fcfd5d11e6d1512df4a469a34bcd2ab907b0f85cfc8fd76737b989b4817",
+      "size": 18230,
+      "version": "261223.1"
     }
   },
   "schema": 1,
-  "updated": "2026-12-22T09:59:58Z"
+  "updated": "2026-12-23T12:17:30Z"
 }

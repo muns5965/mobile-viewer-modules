@@ -1,4 +1,4 @@
-// @module clien-check @version 261222.1 @api 1
+// @module clien-check @version 261223.1 @api 1
 // 클리앙 API 점검 모듈. 앱이 넘겨주는 ctx로만 앱과 통신한다 (비밀번호·쿠키·토큰을 다루지 않음).
 (function() {
 // 항목: [이름, 출처키, 찾을 문자열 목록(공백 무시)]
@@ -34,7 +34,7 @@ var CLIEN_API_CHECKS = [
   ['메모 팝업 입력 요소 (앱이 읽는 이름)', 'memo', ['name="memo"', 'name="chk_color"', 'name="blockMessageYn"', 'name="blockArticleYn"']],
   ['스크랩 취소: POST /board/{cd}/{sn}/unscrap (261120v1 이후 코드 모양 변경 — 경로 문자열만 확인)', 'scrapjs', ["/unscrap"]],
   ['신고 창 주소 /popup/singo?boardCd&boardSn(&commentSn)', 'popup', ['this.singoPopup=function(boardCd,boardSn,commentSn)', 'boardCd="?boardCd\\x3d"+boardCd+"\\x26boardSn\\x3d"+boardSn', '"\\x26commentSn\\x3d"+commentSn', 'BASE_URL+"/popup/singo"+boardCd']],
-  ['원본 이미지: 클릭 → imgOriPopup', 'view', ['*[data-role\\x3dattach-image]', 'popup.imgOriPopup(width+20,height+20,e,subject)']],
+  ['원본 이미지: 클릭 → imgOriPopup', 'view', ['*[data-role\\x3dattach-image]', 'e=$(this).attr("src").split("?")[0]', 'popup.imgOriPopup(width+20,height+']],
   ['원본 이미지 주소 /ori/imgView?imgUrl&subject', 'popup', ['imgUrl=API_HOST+"/ori/imgView?imgUrl\\x3d"+encodeURIComponent(imgUrl)+"\\x26subject\\x3d"+subject']],
   ['본문 이미지 축소본 ?scale=width:480', 'page', ['IMG_PARAMETER="?scale=width:480"']]
 ];
@@ -89,7 +89,7 @@ function clienApiCheck(ctx) {
     // 261016v1부터 묶음: view.js 등은 bundle/view-m.js, storage·ui·auth·popup 등은 bundle/common-m.js (2026-10-22 확인)
     var bView = src(/src="(\/service\/js\/bundle\/view-m\.js[^"]*)"/), bCommon = src(/src="(\/service\/js\/bundle\/common-m\.js[^"]*)"/);
     var urls = {
-      view: src(/src="(\/service\/js\/app_m\/pageJs\/view\.js[^"]*)"/) || bView,
+      view: src(/src="(\/service\/js\/(?:app_m\/pageJs|page\/board)\/view\.js[^"]*)"/) || bView,
       storage: src(/src="(\/service\/js\/common\/clien\.storage\.js[^"]*)"/) || bCommon,
       ui: src(/src="(\/service\/js\/app_m\/clien\.ui\.js[^"]*)"/) || bCommon,
       auth: src(/src="(\/service\/js\/common\/clien\.auth\.js[^"]*)"/) || bCommon,
@@ -194,5 +194,5 @@ function clienApiCheck(ctx) {
     });
   }).then(function(v) { ctx.setChecking(false); return v; }, function(e) { ctx.setChecking(false); throw e; });
 }
-window.ClienModules.register('clien-check', { api: 1, version: '261222.1', run: clienApiCheck });
+window.ClienModules.register('clien-check', { api: 1, version: '261223.1', run: clienApiCheck });
 })();
